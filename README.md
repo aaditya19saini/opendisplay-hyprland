@@ -2,23 +2,22 @@
 
 <img src="public/logo.png" width="128" alt="OpenDisplay app icon" />
 
-# OpenDisplay Linux Fork
+# OpenDisplay Hyprland
 
-**Use an iPhone or iPad as an additional display on a Linux Wayland desktop.**
+**Use an iPhone or iPad as a low-latency extra display on Hyprland and other Linux Wayland desktops.**
 
 [Install the iOS/iPadOS receiver](https://peetzweg.github.io/opendisplay/) · [Linux guide](Linux/README.md) · [Upstream project](https://github.com/peetzweg/opendisplay)
 
 </div>
 
 > [!WARNING]
-> This is a highly experimental, vibe-coded personal fork. It is not expected
-> to merge back into the upstream project, compatibility may break without
-> notice, and maintenance will be limited. Use it only if you are comfortable
+> This is an experimental personal project. Compatibility may break without
+> notice and maintenance is limited. Use it only if you are comfortable
 > diagnosing Linux, Wayland, PipeWire, portal, and hardware-encoding issues.
 
 ## Current scope
 
-This fork adds a Linux sender for the unmodified OpenDisplay iOS/iPadOS
+OpenDisplay Hyprland is a Linux sender for the unmodified OpenDisplay iOS/iPadOS
 receiver and wire protocol. It supports:
 
 - **Hyprland** through `xdg-desktop-portal-hyprland` and headless outputs
@@ -36,9 +35,10 @@ receiver and wire protocol. It supports:
   - Closing the GUI or bar doesn't stop streaming.
   - Drops are retried and crashes resume.
   - The share dialog only appears the first time.
-- **Clients**: `opendisplayctl` on the command line, a Qt Quick/Kirigami GUI,
-  and an [Omarchy bar plugin](Linux/integrations/omarchy/). All of them show
-  status and live latency and control mode, position, and workspace.
+- **Clients**: `opendisplayctl` on the command line and a Qt Quick/Kirigami
+  GUI. Both show status and live latency and control mode and settings. The
+  service's JSON-lines control socket lets other front ends (bar widgets,
+  scripts) drive it too.
 - **Hyprland niceties**:
   - The virtual monitor keeps its mode across config reloads such as layout
     toggles and theme changes.
@@ -79,18 +79,19 @@ when offered by the upstream project.
 An Arch Linux `PKGBUILD` is provided under
 [`Linux/packaging/arch/`](Linux/packaging/arch/PKGBUILD). Source builds and the
 package install `opendisplayd` (with its systemd user unit), `opendisplayctl`,
-`opendisplay-gui`, the standalone `opendisplay-linux` CLI, and the Omarchy
-bar plugin under `/usr/share/opendisplay/integrations/omarchy/`.
+`opendisplay-gui`, and the standalone `opendisplay-linux` CLI.
 
 For dependencies, package-building commands, the service and control
 protocol, Wi-Fi and USB setup, monitor placement and scaling options,
 KDE/Hyprland notes, and troubleshooting, use the dedicated
 [Linux README](Linux/README.md).
 
-## Upstream code and license
+## Credits and license
 
-This fork contains only the Linux sender. The macOS sender, iOS/iPadOS
-receiver, website, and Swift wire-protocol definitions live in the
-[upstream project](https://github.com/peetzweg/opendisplay), where their
-development belongs.
-This fork remains available under the repository's [GPL-3.0 license](LICENSE).
+This project started from [tixwho/opendisplay-linux](https://github.com/tixwho/opendisplay-linux),
+the original Linux port, and keeps its full commit history. It speaks the
+protocol of [OpenDisplay](https://github.com/peetzweg/opendisplay) by
+peetzweg, whose iOS/iPadOS receiver it uses unchanged. The macOS sender,
+receiver, website, and Swift wire-protocol definitions live there.
+
+Like both of them, this project is licensed under [GPL-3.0](LICENSE).

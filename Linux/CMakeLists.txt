@@ -131,9 +131,6 @@ target_link_libraries(opendisplayctl PRIVATE Qt6::Core)
 target_compile_options(opendisplayctl PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 install(TARGETS opendisplayctl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-install(DIRECTORY integrations/omarchy/
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/opendisplay/integrations/omarchy)
-
 set(OPENDISPLAYD_PATH ${CMAKE_INSTALL_FULL_BINDIR}/opendisplayd)
 configure_file(packaging/systemd/opendisplayd.service.in
     ${CMAKE_CURRENT_BINARY_DIR}/opendisplayd.service @ONLY)

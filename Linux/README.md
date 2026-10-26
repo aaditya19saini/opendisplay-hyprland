@@ -55,8 +55,8 @@ ctest --test-dir build/linux --output-on-failure
 
 ## Build and install the Arch package
 
-The `-git` package follows the pushed `linux-port` branch on the public
-[GitHub repository](https://github.com/aaditya19saini/opendisplay-linux). From the
+The `-git` package follows the pushed `main` branch on the public
+[GitHub repository](https://github.com/aaditya19saini/opendisplay-hyprland). From the
 repository root, use a clean package build so an older clone of `main` cannot
 remain in makepkg's `src/` directory:
 
@@ -66,7 +66,7 @@ remain in makepkg's `src/` directory:
 
 The short equivalent is `makepkg -Csi`. Building the package consumes the
 pushed branch, not uncommitted files in the current worktree. Push a commit to
-`origin/linux-port` before packaging when testing new local changes.
+`origin/main` before packaging when testing new local changes.
 
 ## Run
 
