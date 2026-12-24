@@ -86,6 +86,21 @@ protocol, Wi-Fi and USB setup, monitor placement and scaling options,
 KDE/Hyprland notes, and troubleshooting, use the dedicated
 [Linux README](Linux/README.md).
 
+## Contributing
+
+All pull requests are welcome: bug fixes, new features, docs, and support for
+other compositors or devices. Open them against `main`.
+
+Before sending one, build it and run the tests from the repository root:
+
+```sh
+cmake -S Linux -B build/linux -DBUILD_TESTING=ON
+cmake --build build/linux -j
+ctest --test-dir build/linux --output-on-failure
+```
+
+If you tested on real hardware, mention your compositor, GPU and device.
+
 ## Credits and license
 
 This project started from [tixwho/opendisplay-linux](https://github.com/tixwho/opendisplay-linux),
