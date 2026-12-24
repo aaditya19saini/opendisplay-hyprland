@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QDBusObjectPath>
+#include <QProcess>
 #include <QVariant>
 
 #include <algorithm>
@@ -15,6 +16,24 @@ namespace od {
 namespace {
 
 constexpr auto screenCastInterface = "org.freedesktop.portal.ScreenCast";
+constexpr int portalSetupTimeoutMs = 10'000;
+
+// Both services: the frontend keeps stale sessions bound to the dead backend.
+void restartPortalServices() {
+    QProcess process;
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(QStringLiteral("systemctl"),
+                  {QStringLiteral("--user"), QStringLiteral("restart"),
+                   QStringLiteral("xdg-desktop-portal-hyprland.service"),
+                   QStringLiteral("xdg-desktop-portal.service")});
+    if (!process.waitForFinished(20'000) || process.exitStatus() != QProcess::NormalExit
+        || process.exitCode() != 0) {
+        process.kill();
+        throw std::runtime_error("cannot restart the screen-cast portal: "
+                                 + process.readAll().trimmed().toStdString());
+    }
+    log("Restarted the screen-cast portal services");
+}
 
 }  // namespace
 
@@ -156,9 +175,6 @@ PortalCapture HyprlandPortal::start(const DesktopRequest& request) {
         }
         const auto availableCursorModes = portal_.property(screenCastInterface,
                                                            "AvailableCursorModes");
-        log("Requesting a Hyprland screen-cast portal session…");
-        sessionPath_ = portal_.createSession(screenCastInterface);
-
         QVariantMap sourceOptions;
         sourceOptions.insert(QStringLiteral("types"), 1U);  // MONITOR
         sourceOptions.insert(QStringLiteral("multiple"), false);
@@ -172,11 +188,33 @@ PortalCapture HyprlandPortal::start(const DesktopRequest& request) {
             sourceOptions.insert(QStringLiteral("restore_token"),
                                  QString::fromStdString(request.restoreToken));
         }
+        // CreateSession never shows UI, so a slow answer means XDPH is wedged
+        // (seen after long uptimes/suspend): restart it once and retry.
+        for (int attempt = 0;; ++attempt) {
+            try {
+                log("Requesting a Hyprland screen-cast portal session…");
+                sessionPath_ = portal_.createSession(screenCastInterface,
+                                                     portalSetupTimeoutMs);
+                break;
+            } catch (const PortalTimeout& error) {
+                if (attempt > 0) {
+                    throw std::runtime_error(
+                        std::string("the screen-cast portal is still not responding after "
+                                    "a restart: ") + error.what());
+                }
+                log(std::string("Screen-cast portal is not responding (") + error.what()
+                    + "); restarting xdg-desktop-portal-hyprland…");
+                portal_.closeSession(sessionPath_);
+                sessionPath_.clear();
+                restartPortalServices();
+            }
+        }
+        // XDPH shows its picker from SelectSources (no restore token or a stale
+        // one), so this keeps the long default timeout.
         portal_.request(screenCastInterface, QStringLiteral("SelectSources"),
                         {QVariant::fromValue(QDBusObjectPath(sessionPath_))},
                         std::move(sourceOptions));
-        // XDPH normally launches its picker from Start. Reassert focus here in
-        // case creating the portal session changed the active surface.
+        // Reassert focus in case the picker changed the active surface.
         outputs_.focus(reference.name);
         const auto started = portal_.request(
             screenCastInterface, QStringLiteral("Start"),

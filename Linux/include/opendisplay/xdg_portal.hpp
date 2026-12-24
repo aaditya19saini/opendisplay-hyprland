@@ -7,8 +7,15 @@
 #include <QVariantMap>
 
 #include <optional>
+#include <stdexcept>
 
 namespace od {
+
+/// The portal stopped answering (frozen backend), as opposed to a user cancel.
+class PortalTimeout final : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 /// Shared client-side mechanics for ScreenCast and RemoteDesktop portals.
 /// Compositor backends remain responsible for choosing the portal workflow.
@@ -18,9 +25,11 @@ class XdgPortal final : public QObject {
 public:
     explicit XdgPortal(QObject* parent = nullptr);
 
+    /// timeoutMs covers the whole call; steps that can show a dialog need the long default.
     QVariantMap request(const QString& interface, const QString& method,
-                        const QVariantList& arguments, QVariantMap options);
-    QString createSession(const QString& interface);
+                        const QVariantList& arguments, QVariantMap options,
+                        int timeoutMs = 300'000);
+    QString createSession(const QString& interface, int timeoutMs = 300'000);
     int openPipeWireRemote(const QString& sessionPath);
     void closeSession(const QString& sessionPath);
     void callNoReply(const QString& interface, const QString& method,

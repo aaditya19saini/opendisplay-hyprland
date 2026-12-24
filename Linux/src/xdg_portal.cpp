@@ -12,6 +12,7 @@
 #include <QRandomGenerator>
 #include <QTimer>
 
+#include <algorithm>
 #include <stdexcept>
 
 #include <unistd.h>
@@ -47,7 +48,8 @@ XdgPortal::XdgPortal(QObject* parent)
 }
 
 QVariantMap XdgPortal::request(const QString& interface, const QString& method,
-                               const QVariantList& arguments, QVariantMap options) {
+                               const QVariantList& arguments, QVariantMap options,
+                               const int timeoutMs) {
     if (waiting_) {
         throw std::runtime_error("a portal request is already pending");
     }
@@ -68,11 +70,17 @@ QVariantMap XdgPortal::request(const QString& interface, const QString& method,
     auto callArguments = arguments;
     callArguments.append(options);
     message.setArguments(callArguments);
-    const auto reply = bus_.call(message, QDBus::Block, 30'000);
+    const auto reply = bus_.call(message, QDBus::Block, std::min(timeoutMs, 30'000));
     if (reply.type() == QDBusMessage::ErrorMessage) {
         waiting_ = false;
         bus_.disconnect(portalService, expectedPath, requestInterface, QStringLiteral("Response"),
                         this, SLOT(requestResponse(uint,QVariantMap)));
+        const auto error = reply.errorName();
+        if (error == QStringLiteral("org.freedesktop.DBus.Error.NoReply")
+            || error == QStringLiteral("org.freedesktop.DBus.Error.Timeout")) {
+            throw PortalTimeout((method + QStringLiteral(" got no reply from the portal"))
+                                    .toStdString());
+        }
         throw std::runtime_error((method + QStringLiteral(" failed: ") + reply.errorMessage())
                                      .toStdString());
     }
@@ -86,14 +94,15 @@ QVariantMap XdgPortal::request(const QString& interface, const QString& method,
     connect(&poll, &QTimer::timeout, &loop, [&] {
         if (!waiting_) loop.quit();
     });
-    timeout.start(300'000);
+    timeout.start(timeoutMs);
     poll.start(10);
     loop.exec();
     waiting_ = false;
     bus_.disconnect(portalService, expectedPath, requestInterface, QStringLiteral("Response"),
                     this, SLOT(requestResponse(uint,QVariantMap)));
     if (!timeout.isActive()) {
-        throw std::runtime_error("portal request timed out");
+        throw PortalTimeout((method + QStringLiteral(" timed out waiting for the portal"))
+                                .toStdString());
     }
     if (responseCode_ != 0) {
         throw std::runtime_error(responseCode_ == 1 ? "portal request cancelled"
@@ -102,11 +111,11 @@ QVariantMap XdgPortal::request(const QString& interface, const QString& method,
     return responseResults_;
 }
 
-QString XdgPortal::createSession(const QString& interface) {
+QString XdgPortal::createSession(const QString& interface, const int timeoutMs) {
     QVariantMap options;
     options.insert(QStringLiteral("session_handle_token"), token(QStringLiteral("session")));
     const auto results = request(interface, QStringLiteral("CreateSession"), {},
-                                 std::move(options));
+                                 std::move(options), timeoutMs);
     const auto sessionValue = unwrap(results.value(QStringLiteral("session_handle")));
     const auto sessionPath = sessionValue.canConvert<QDBusObjectPath>()
         ? sessionValue.value<QDBusObjectPath>().path() : sessionValue.toString();
