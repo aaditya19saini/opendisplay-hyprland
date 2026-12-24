@@ -37,9 +37,10 @@ private:
     std::string virtualOutputName_;
     // Active extend session, for live workspace changes and rule rewrites.
     DisplayOutput reference_;
-    DisplayLayout layout_;
     std::string receiverName_;
-    mutable std::mutex workspaceMutex_;
+    // Guards layout_ and workspaceId_, shared with the event watcher's thread.
+    mutable std::mutex sessionMutex_;
+    DisplayLayout layout_;
     std::string workspaceId_;
     bool outputCreated_ = false;
     bool referencePinned_ = false;

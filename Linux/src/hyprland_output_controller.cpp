@@ -230,11 +230,44 @@ std::string hyprlandMoveWorkspaceExpression(const std::string& workspaceId,
         + "\", monitor = \"" + monitorName + "\" }))";
 }
 
-bool hyprlandConfigLoadsPersistentRules() {
+namespace {
+
+QByteArray hyprConfigFile(const QString& name) {
     const auto configHome = qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + QStringLiteral("/.config"));
-    QFile config(configHome + QStringLiteral("/hypr/hyprland.lua"));
-    if (!config.open(QIODevice::ReadOnly)) return false;
-    return config.readAll().contains("opendisplay/hyprland.lua");
+    QFile config(configHome + QStringLiteral("/hypr/") + name);
+    return config.open(QIODevice::ReadOnly) ? config.readAll() : QByteArray();
+}
+
+}  // namespace
+
+bool hyprlandConfigLoadsPersistentRules() {
+    return hyprConfigFile(QStringLiteral("hyprland.lua")).contains("opendisplay/hyprland.lua");
+}
+
+std::string hyprlandMonitorsConfig() {
+    return hyprConfigFile(QStringLiteral("monitors.lua")).toStdString();
+}
+
+bool hyprlandApplySavedPosition(DisplayLayout& layout, const std::string& config,
+                                const std::string& outputName) {
+    // shortcut: one-line rules only, evaluate the Lua if users split them.
+    const QRegularExpression rule(
+        QStringLiteral(R"(^\s*hl\.monitor\(.*\boutput\s*=\s*"%1")")
+            .arg(QRegularExpression::escape(QString::fromStdString(outputName))));
+    static const QRegularExpression position(
+        QStringLiteral(R"re(\bposition\s*=\s*"(-?\d{1,6})x(-?\d{1,6})")re"));
+    QRegularExpressionMatch saved;
+    for (const auto& line : QString::fromStdString(config).split('\n')) {
+        if (rule.match(line).hasMatch()) saved = position.match(line);
+    }
+    if (!saved.hasMatch()) return false;
+    auto& geometry = layout.logicalGeometry;
+    const int x = saved.captured(1).toInt();
+    const int y = saved.captured(2).toInt();
+    if (geometry.x == x && geometry.y == y) return false;
+    geometry.x = x;
+    geometry.y = y;
+    return true;
 }
 
 void HyprlandOutputController::writePersistentRules(const std::string& outputName,

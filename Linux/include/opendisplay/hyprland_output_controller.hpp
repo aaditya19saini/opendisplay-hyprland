@@ -35,6 +35,13 @@ std::string hyprlandMoveWorkspaceExpression(const std::string& workspaceId,
 /// True when the user's Hyprland config loads the persistent rules file.
 bool hyprlandConfigLoadsPersistentRules();
 
+/// Moves the layout to the position the user's Hyprland config text gives the
+/// output (its last one-line hl.monitor rule); true when that changed it.
+bool hyprlandApplySavedPosition(DisplayLayout& layout, const std::string& config,
+                                const std::string& outputName);
+/// Text of ~/.config/hypr/monitors.lua, where monitor panels save positions.
+std::string hyprlandMonitorsConfig();
+
 class HyprlandOutputController {
 public:
     std::vector<DisplayOutput> outputs() const;

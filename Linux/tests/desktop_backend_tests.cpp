@@ -113,6 +113,24 @@ void mapsWorkspaceSettings() {
            == "hl.dispatch(hl.dsp.workspace.move({ workspace = \"name:iPad\", monitor = \"eDP-1\" }))");
 }
 
+void usesThePositionSavedInMonitorsLua() {
+    od::DisplayLayout layout;
+    layout.logicalGeometry = {.x = 1536, .y = 30, .width = 1112, .height = 834};
+    const std::string rule = "hl.monitor({ output = \"OpenDisplay-uab\", position = ";
+    // Other outputs, comments and automatic positions leave the planned one.
+    assert(!od::hyprlandApplySavedPosition(layout, "", "OpenDisplay-uab"));
+    assert(!od::hyprlandApplySavedPosition(layout, rule + "\"5x5\" })", "OpenDisplay-ua"));
+    assert(!od::hyprlandApplySavedPosition(layout, "-- " + rule + "\"5x5\" })", "OpenDisplay-uab"));
+    assert(!od::hyprlandApplySavedPosition(layout, rule + "\"auto\" })", "OpenDisplay-uab"));
+    assert(layout.logicalGeometry.x == 1536 && layout.logicalGeometry.y == 30);
+    // The last rule wins, as in Hyprland; the size is untouched.
+    const auto config = rule + "\"5x5\" })\n" + rule + "\"-1112x664\", scale = 2 })\n";
+    assert(od::hyprlandApplySavedPosition(layout, config, "OpenDisplay-uab"));
+    assert(layout.logicalGeometry.x == -1112 && layout.logicalGeometry.y == 664);
+    assert(layout.logicalGeometry.width == 1112);
+    assert(!od::hyprlandApplySavedPosition(layout, config, "OpenDisplay-uab"));
+}
+
 }  // namespace
 
 int main() {
@@ -124,4 +142,5 @@ int main() {
     producesCurrentHyprlandFocusExpression();
     producesPersistentRulesFile();
     mapsWorkspaceSettings();
+    usesThePositionSavedInMonitorsLua();
 }

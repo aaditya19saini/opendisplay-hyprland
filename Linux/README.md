@@ -168,6 +168,9 @@ opendisplay-linux --extend-to bottom --align-to right
 The default is bottom-right: extend right and align bottom. Left/right extension
 accepts `top`, `bottom`, or `center` alignment; top/bottom extension accepts
 `left`, `right`, or `center`. Positions use compositor logical coordinates.
+On Hyprland, a position saved for the virtual monitor in
+`~/.config/hypr/monitors.lua` (a one-line `hl.monitor` rule, as monitor panels
+write) wins over these options.
 
 The automatic mode starts with the iPad's native pixels. It uses physical DPI
 when both panel sizes are available, otherwise the iOS-reported native scale;

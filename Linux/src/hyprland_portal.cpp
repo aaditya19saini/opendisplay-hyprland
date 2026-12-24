@@ -57,9 +57,9 @@ PortalCapture HyprlandPortal::start(const DesktopRequest& request) {
                                                      request.display.referenceMonitor);
         inputOutputName = reference.name;
         if (request.mode == CaptureMode::Extend) {
-            const auto layout = planDisplayLayout(reference, request.receiver, request.display,
-                                                  request.refreshRate,
-                                                  DisplayModePolicy::IntegerLogicalSize);
+            auto layout = planDisplayLayout(reference, request.receiver, request.display,
+                                            request.refreshRate,
+                                            DisplayModePolicy::IntegerLogicalSize);
             log("Reference monitor: " + reference.name + " "
                 + std::to_string(layout.reference.resolution.width) + 'x'
                 + std::to_string(layout.reference.resolution.height) + " at scale "
@@ -77,6 +77,11 @@ PortalCapture HyprlandPortal::start(const DesktopRequest& request) {
             virtualOutputName_ = !request.virtualOutputName.empty()
                 ? request.virtualOutputName
                 : "OpenDisplay-" + std::to_string(QCoreApplication::applicationPid());
+            if (hyprlandApplySavedPosition(layout, hyprlandMonitorsConfig(), virtualOutputName_)) {
+                log("Using the position saved in monitors.lua: "
+                    + std::to_string(layout.logicalGeometry.x) + 'x'
+                    + std::to_string(layout.logicalGeometry.y));
+            }
             // A stable name can be left behind by a crashed session.
             for (const auto& output : currentOutputs) {
                 if (output.name == virtualOutputName_) {
@@ -88,11 +93,11 @@ PortalCapture HyprlandPortal::start(const DesktopRequest& request) {
             outputCreated_ = true;
             referencePinned_ = true;
             reference_ = reference;
-            layout_ = layout;
             receiverName_ = request.receiver.device;
             const auto workspaceId = hyprlandWorkspaceId(request.display.workspace, receiverName_);
             {
-                std::lock_guard lock(workspaceMutex_);
+                std::lock_guard lock(sessionMutex_);
+                layout_ = layout;
                 workspaceId_ = workspaceId;
             }
             const auto configured = outputs_.create(virtualOutputName_, layout, reference);
@@ -112,15 +117,23 @@ PortalCapture HyprlandPortal::start(const DesktopRequest& request) {
             // falls back to the user's catch-all rule (wrong size and scale).
             // Re-apply our rules after every reload while the session runs.
             const bool watching = events_.start(
-                [this, name = virtualOutputName_, layout, reference](
+                [this, name = virtualOutputName_, reference](
                     const HyprlandEvent& event) {
                     if (event.name == "configreloaded") {
                         try {
-                            outputs_.reapply(name, layout, reference);
+                            const auto config = hyprlandMonitorsConfig();
+                            DisplayLayout current;
                             std::string workspace;
+                            bool moved = false;
                             {
-                                std::lock_guard lock(workspaceMutex_);
+                                std::lock_guard lock(sessionMutex_);
+                                moved = hyprlandApplySavedPosition(layout_, config, name);
+                                current = layout_;
                                 workspace = workspaceId_;
+                            }
+                            outputs_.reapply(name, current, reference);
+                            if (moved) {
+                                outputs_.writePersistentRules(name, current, reference, workspace);
                             }
                             if (!workspace.empty()) {
                                 outputs_.placeWorkspace(workspace, name);
@@ -292,8 +305,10 @@ void HyprlandPortal::setWorkspace(const std::string& workspace) {
     if (!outputCreated_) return;
     const auto next = hyprlandWorkspaceId(workspace, receiverName_);
     std::string previous;
+    DisplayLayout layout;
     {
-        std::lock_guard lock(workspaceMutex_);
+        std::lock_guard lock(sessionMutex_);
+        layout = layout_;
         previous = workspaceId_;
         workspaceId_ = next;
     }
@@ -301,7 +316,7 @@ void HyprlandPortal::setWorkspace(const std::string& workspace) {
     // Send the old choice back to the laptop screen, then bring the new one.
     if (!previous.empty()) outputs_.moveWorkspace(previous, reference_.name);
     outputs_.placeWorkspace(next, virtualOutputName_);
-    outputs_.writePersistentRules(virtualOutputName_, layout_, reference_, next);
+    outputs_.writePersistentRules(virtualOutputName_, layout, reference_, next);
     try {
         outputs_.focus(reference_.name);
     } catch (const std::exception& error) {
