@@ -1,3 +1,3 @@
 {
-    "cmake.sourceDirectory": "/home/aaditya/Projects/opendisplay-linux/Linux"
+    "cmake.sourceDirectory": "${workspaceFolder}/Linux"
 }

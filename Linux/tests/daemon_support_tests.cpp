@@ -29,10 +29,10 @@ void backoffDoublesAndCaps() {
 
 void namesOutputsStably() {
     od::Endpoint usb{.kind = od::TransportKind::Usb, .name = "iPad", .host = {}, .port = 9000,
-                     .udid = "03BAB47093c1d0023035b444260c4e80cd6d9f9f", .usbHandle = 1};
-    assert(od::virtualOutputNameFor(usb) == "OpenDisplay-u03bab470");
+                     .udid = "0123ABCD456789abcdef0123456789abcdef0123", .usbHandle = 1};
+    assert(od::virtualOutputNameFor(usb) == "OpenDisplay-u0123abcd");
     usb.usbHandle = 7;  // handles change on replug; the name must not
-    assert(od::virtualOutputNameFor(usb) == "OpenDisplay-u03bab470");
+    assert(od::virtualOutputNameFor(usb) == "OpenDisplay-u0123abcd");
 
     const od::Endpoint wifi{.kind = od::TransportKind::Wifi, .name = "Aaditya's iPad",
                             .host = "192.168.1.5", .port = 9000, .udid = {}, .usbHandle = -1};
@@ -47,7 +47,7 @@ void namesOutputsStably() {
 void detectsStaleOutputs() {
     const std::set<int> alive{1234};
     const auto pidAlive = [&](int pid) { return alive.contains(pid); };
-    assert(od::isStaleVirtualOutput("OpenDisplay-u03bab470", pidAlive));
+    assert(od::isStaleVirtualOutput("OpenDisplay-u0123abcd", pidAlive));
     assert(od::isStaleVirtualOutput("OpenDisplay-w1a2b3c4d", pidAlive));
     assert(od::isStaleVirtualOutput("OpenDisplay-999", pidAlive));
     assert(!od::isStaleVirtualOutput("OpenDisplay-1234", pidAlive));
